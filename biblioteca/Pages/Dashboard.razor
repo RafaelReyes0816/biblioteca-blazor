@@ -1,0 +1,214 @@
+@page "/dashboard"
+@using biblioteca.Services
+@using biblioteca.Models
+@inject LibroService LibroService
+@inject AutorService AutorService
+@inject CategoriaService CategoriaService
+@inject PrestamoService PrestamoService
+@* @attribute [Authorize] *@
+
+<div class="container-fluid">
+    <h2 class="mb-4">
+        <i class="oi oi-dashboard"></i> Dashboard
+    </h2>
+
+    <!-- Tarjetas de Estadísticas -->
+    <div class="row g-4 mb-4">
+        <div class="col-md-3">
+            <div class="card shadow-sm h-100 hover-card">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <h6 class="text-muted text-uppercase mb-2">Total Libros</h6>
+                            <h3 class="mb-0">@totalLibros</h3>
+                        </div>
+                        <div class="bg-primary bg-opacity-10 p-3 rounded">
+                            <i class="oi oi-book text-primary fs-4"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-3">
+            <div class="card shadow-sm h-100 hover-card">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <h6 class="text-muted text-uppercase mb-2">Libros Disponibles</h6>
+                            <h3 class="mb-0 text-success">@librosDisponibles</h3>
+                        </div>
+                        <div class="bg-success bg-opacity-10 p-3 rounded">
+                            <i class="oi oi-check text-success fs-4"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-3">
+            <div class="card shadow-sm h-100 hover-card">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <h6 class="text-muted text-uppercase mb-2">Préstamos Activos</h6>
+                            <h3 class="mb-0 text-info">@prestamosActivos</h3>
+                        </div>
+                        <div class="bg-info bg-opacity-10 p-3 rounded">
+                            <i class="oi oi-arrow-right text-info fs-4"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-3">
+            <div class="card shadow-sm h-100 hover-card">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <h6 class="text-muted text-uppercase mb-2">Préstamos Vencidos</h6>
+                            <h3 class="mb-0 text-danger">@prestamosVencidos</h3>
+                        </div>
+                        <div class="bg-danger bg-opacity-10 p-3 rounded">
+                            <i class="oi oi-warning text-danger fs-4"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Tablas -->
+    <div class="row g-4">
+        <!-- Tabla de Alertas -->
+        <div class="col-md-6">
+            <div class="card shadow-sm">
+                <div class="card-header bg-danger text-white">
+                    <h5 class="mb-0">
+                        <i class="oi oi-warning"></i> Alertas y Préstamos Vencidos
+                    </h5>
+                </div>
+                <div class="card-body">
+                    @if (prestamosVencidosList.Any())
+                    {
+                        <div class="table-responsive">
+                            <table class="table table-hover">
+                                <thead>
+                                    <tr>
+                                        <th>Libro</th>
+                                        <th>Usuario</th>
+                                        <th>Vencimiento</th>
+                                        <th>Estado</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (var prestamo in prestamosVencidosList)
+                                    {
+                                        <tr>
+                                            <td>@prestamo.Libro.Titulo</td>
+                                            <td>@prestamo.NombreUsuario</td>
+                                            <td>@prestamo.FechaVencimiento.ToString("dd/MM/yyyy")</td>
+                                            <td>
+                                                <span class="badge bg-danger">Vencido</span>
+                                            </td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    }
+                    else
+                    {
+                        <p class="text-muted mb-0">No hay préstamos vencidos.</p>
+                    }
+                </div>
+            </div>
+        </div>
+
+        <!-- Tabla de Historial -->
+        <div class="col-md-6">
+            <div class="card shadow-sm">
+                <div class="card-header bg-primary text-white">
+                    <h5 class="mb-0">
+                        <i class="oi oi-clock"></i> Últimos Préstamos
+                    </h5>
+                </div>
+                <div class="card-body">
+                    @if (ultimosPrestamos.Any())
+                    {
+                        <div class="table-responsive">
+                            <table class="table table-hover">
+                                <thead>
+                                    <tr>
+                                        <th>Libro</th>
+                                        <th>Usuario</th>
+                                        <th>Fecha</th>
+                                        <th>Estado</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (var prestamo in ultimosPrestamos)
+                                    {
+                                        <tr>
+                                            <td>@prestamo.Libro.Titulo</td>
+                                            <td>@prestamo.NombreUsuario</td>
+                                            <td>@prestamo.FechaPrestamo.ToString("dd/MM/yyyy")</td>
+                                            <td>
+                                                @if (prestamo.Estado == "Activo")
+                                                {
+                                                    <span class="badge bg-success">@prestamo.Estado</span>
+                                                }
+                                                else if (prestamo.Estado == "Vencido")
+                                                {
+                                                    <span class="badge bg-danger">@prestamo.Estado</span>
+                                                }
+                                                else
+                                                {
+                                                    <span class="badge bg-secondary">@prestamo.Estado</span>
+                                                }
+                                            </td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    }
+                    else
+                    {
+                        <p class="text-muted mb-0">No hay préstamos registrados.</p>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    private int totalLibros = 0;
+    private int librosDisponibles = 0;
+    private int prestamosActivos = 0;
+    private int prestamosVencidos = 0;
+    private List<Prestamo> prestamosVencidosList = new();
+    private List<Prestamo> ultimosPrestamos = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadData();
+    }
+
+    private async Task LoadData()
+    {
+        var libros = await LibroService.GetAllAsync();
+        totalLibros = libros.Count;
+        librosDisponibles = libros.Sum(l => l.EjemplaresDisponibles);
+
+        var prestamos = await PrestamoService.GetAllAsync();
+        prestamosActivos = prestamos.Count(p => p.Estado == "Activo");
+        prestamosVencidos = prestamos.Count(p => p.EstaVencido);
+        
+        prestamosVencidosList = prestamos.Where(p => p.EstaVencido).OrderByDescending(p => p.FechaVencimiento).Take(5).ToList();
+        ultimosPrestamos = prestamos.OrderByDescending(p => p.FechaPrestamo).Take(5).ToList();
+    }
+}
+

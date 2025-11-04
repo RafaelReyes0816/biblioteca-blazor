@@ -1,0 +1,221 @@
+@page "/libros"
+@using biblioteca.Services
+@using biblioteca.Models
+@inject LibroService LibroService
+@inject AutorService AutorService
+@inject CategoriaService CategoriaService
+
+<div class="container-fluid">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2>
+            <i class="oi oi-book"></i> Gestión de Libros
+        </h2>
+        <button class="btn btn-primary" @onclick="MostrarFormulario">
+            <i class="oi oi-plus"></i> Nuevo Libro
+        </button>
+    </div>
+
+    @if (mostrarFormulario)
+    {
+        <div class="card shadow-sm mb-4">
+            <div class="card-header bg-primary text-white">
+                <h5 class="mb-0">@(libroActual.Id > 0 ? "Editar" : "Nuevo") Libro</h5>
+            </div>
+            <div class="card-body">
+                <EditForm Model="@libroActual" OnValidSubmit="@GuardarLibro">
+                    <DataAnnotationsValidator />
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label class="form-label">Título *</label>
+                            <InputText class="form-control" @bind-Value="libroActual.Titulo" />
+                            <ValidationMessage For="@(() => libroActual.Titulo)" />
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">ISBN</label>
+                            <InputText class="form-control" @bind-Value="libroActual.ISBN" />
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label">Autor *</label>
+                            <InputSelect class="form-select" @bind-Value="libroActual.AutorId">
+                                <option value="0">Seleccione un autor</option>
+                                @foreach (var autor in autores)
+                                {
+                                    <option value="@autor.Id">@autor.NombreCompleto</option>
+                                }
+                            </InputSelect>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label">Categoría *</label>
+                            <InputSelect class="form-select" @bind-Value="libroActual.CategoriaId">
+                                <option value="0">Seleccione una categoría</option>
+                                @foreach (var categoria in categorias)
+                                {
+                                    <option value="@categoria.Id">@categoria.Nombre</option>
+                                }
+                            </InputSelect>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label">Año de Publicación</label>
+                            <InputNumber class="form-control" @bind-Value="libroActual.AnioPublicacion" />
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Editorial</label>
+                            <InputText class="form-control" @bind-Value="libroActual.Editorial" />
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label">Cantidad Total *</label>
+                            <InputNumber class="form-control" @bind-Value="libroActual.CantidadEjemplares" />
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label">Disponibles *</label>
+                            <InputNumber class="form-control" @bind-Value="libroActual.EjemplaresDisponibles" />
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label">Descripción</label>
+                            <InputTextArea class="form-control" rows="3" @bind-Value="libroActual.Descripcion" />
+                        </div>
+                    </div>
+                    <div class="mt-3">
+                        <button type="submit" class="btn btn-primary me-2">
+                            <i class="oi oi-check"></i> Guardar
+                        </button>
+                        <button type="button" class="btn btn-secondary" @onclick="Cancelar">
+                            Cancelar
+                        </button>
+                    </div>
+                </EditForm>
+            </div>
+        </div>
+    }
+
+    <div class="card shadow-sm">
+        <div class="card-body">
+            <div class="table-responsive">
+                <table class="table table-hover">
+                    <thead>
+                        <tr>
+                            <th>Título</th>
+                            <th>Autor</th>
+                            <th>Categoría</th>
+                            <th>ISBN</th>
+                            <th>Disponibles</th>
+                            <th>Estado</th>
+                            <th>Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var libro in libros)
+                        {
+                            <tr>
+                                <td>@libro.Titulo</td>
+                                <td>@libro.Autor.NombreCompleto</td>
+                                <td>@libro.Categoria.Nombre</td>
+                                <td>@libro.ISBN</td>
+                                <td>@libro.EjemplaresDisponibles / @libro.CantidadEjemplares</td>
+                                <td>
+                                    @if (libro.Disponible)
+                                    {
+                                        <span class="badge bg-success">Disponible</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge bg-danger">No Disponible</span>
+                                    }
+                                </td>
+                                <td>
+                                    <button class="btn btn-sm btn-outline-primary me-1" @onclick="() => EditarLibro(libro)">
+                                        <i class="oi oi-pencil"></i>
+                                    </button>
+                                    <button class="btn btn-sm btn-outline-danger" @onclick="() => EliminarLibro(libro)">
+                                        <i class="oi oi-trash"></i>
+                                    </button>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    private List<Libro> libros = new();
+    private List<Autor> autores = new();
+    private List<Categoria> categorias = new();
+    private Libro libroActual = new();
+    private bool mostrarFormulario = false;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await CargarDatos();
+    }
+
+    private async Task CargarDatos()
+    {
+        libros = await LibroService.GetAllAsync();
+        autores = await AutorService.GetAllAsync();
+        categorias = await CategoriaService.GetAllAsync();
+    }
+
+    private void MostrarFormulario()
+    {
+        libroActual = new Libro();
+        mostrarFormulario = true;
+    }
+
+    private void EditarLibro(Libro libro)
+    {
+        libroActual = new Libro
+        {
+            Id = libro.Id,
+            Titulo = libro.Titulo,
+            ISBN = libro.ISBN,
+            AnioPublicacion = libro.AnioPublicacion,
+            Editorial = libro.Editorial,
+            CantidadEjemplares = libro.CantidadEjemplares,
+            EjemplaresDisponibles = libro.EjemplaresDisponibles,
+            Descripcion = libro.Descripcion,
+            AutorId = libro.AutorId,
+            CategoriaId = libro.CategoriaId
+        };
+        mostrarFormulario = true;
+    }
+
+    private async Task GuardarLibro()
+    {
+        if (libroActual.AutorId > 0 && libroActual.CategoriaId > 0)
+        {
+            var autor = autores.FirstOrDefault(a => a.Id == libroActual.AutorId);
+            var categoria = categorias.FirstOrDefault(c => c.Id == libroActual.CategoriaId);
+            
+            if (autor != null) libroActual.Autor = autor;
+            if (categoria != null) libroActual.Categoria = categoria;
+
+            if (libroActual.Id > 0)
+            {
+                await LibroService.UpdateAsync(libroActual);
+            }
+            else
+            {
+                await LibroService.CreateAsync(libroActual);
+            }
+
+            await CargarDatos();
+            Cancelar();
+        }
+    }
+
+    private async Task EliminarLibro(Libro libro)
+    {
+        await LibroService.DeleteAsync(libro.Id);
+        await CargarDatos();
+    }
+
+    private void Cancelar()
+    {
+        mostrarFormulario = false;
+        libroActual = new Libro();
+    }
+}
+

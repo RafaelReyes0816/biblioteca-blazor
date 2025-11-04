@@ -1,0 +1,131 @@
+@page "/categorias"
+@using biblioteca.Services
+@using biblioteca.Models
+@inject CategoriaService CategoriaService
+
+<div class="container-fluid">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2>
+            <i class="oi oi-tags"></i> Gestión de Categorías
+        </h2>
+        <button class="btn btn-primary" @onclick="MostrarFormulario">
+            <i class="oi oi-plus"></i> Nueva Categoría
+        </button>
+    </div>
+
+    @if (mostrarFormulario)
+    {
+        <div class="card shadow-sm mb-4">
+            <div class="card-header bg-primary text-white">
+                <h5 class="mb-0">@(categoriaActual.Id > 0 ? "Editar" : "Nueva") Categoría</h5>
+            </div>
+            <div class="card-body">
+                <EditForm Model="@categoriaActual" OnValidSubmit="@GuardarCategoria">
+                    <DataAnnotationsValidator />
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label class="form-label">Nombre *</label>
+                            <InputText class="form-control" @bind-Value="categoriaActual.Nombre" />
+                            <ValidationMessage For="@(() => categoriaActual.Nombre)" />
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label">Descripción</label>
+                            <InputTextArea class="form-control" rows="3" @bind-Value="categoriaActual.Descripcion" />
+                        </div>
+                    </div>
+                    <div class="mt-3">
+                        <button type="submit" class="btn btn-primary me-2">
+                            <i class="oi oi-check"></i> Guardar
+                        </button>
+                        <button type="button" class="btn btn-secondary" @onclick="Cancelar">
+                            Cancelar
+                        </button>
+                    </div>
+                </EditForm>
+            </div>
+        </div>
+    }
+
+    <div class="row g-3">
+        @foreach (var categoria in categorias)
+        {
+            <div class="col-md-4">
+                <div class="card shadow-sm h-100 hover-card">
+                    <div class="card-body">
+                        <h5 class="card-title">@categoria.Nombre</h5>
+                        <p class="card-text text-muted">@(categoria.Descripcion ?? "Sin descripción")</p>
+                        <div class="d-flex justify-content-end gap-2">
+                            <button class="btn btn-sm btn-outline-primary" @onclick="() => EditarCategoria(categoria)">
+                                <i class="oi oi-pencil"></i> Editar
+                            </button>
+                            <button class="btn btn-sm btn-outline-danger" @onclick="() => EliminarCategoria(categoria)">
+                                <i class="oi oi-trash"></i> Eliminar
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+</div>
+
+@code {
+    private List<Categoria> categorias = new();
+    private Categoria categoriaActual = new();
+    private bool mostrarFormulario = false;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await CargarDatos();
+    }
+
+    private async Task CargarDatos()
+    {
+        categorias = await CategoriaService.GetAllAsync();
+    }
+
+    private void MostrarFormulario()
+    {
+        categoriaActual = new Categoria();
+        mostrarFormulario = true;
+    }
+
+    private void EditarCategoria(Categoria categoria)
+    {
+        categoriaActual = new Categoria
+        {
+            Id = categoria.Id,
+            Nombre = categoria.Nombre,
+            Descripcion = categoria.Descripcion
+        };
+        mostrarFormulario = true;
+    }
+
+    private async Task GuardarCategoria()
+    {
+        if (categoriaActual.Id > 0)
+        {
+            await CategoriaService.UpdateAsync(categoriaActual);
+        }
+        else
+        {
+            await CategoriaService.CreateAsync(categoriaActual);
+        }
+
+        await CargarDatos();
+        Cancelar();
+    }
+
+    private async Task EliminarCategoria(Categoria categoria)
+    {
+        await CategoriaService.DeleteAsync(categoria.Id);
+        await CargarDatos();
+    }
+
+    private void Cancelar()
+    {
+        mostrarFormulario = false;
+        categoriaActual = new Categoria();
+    }
+}
+

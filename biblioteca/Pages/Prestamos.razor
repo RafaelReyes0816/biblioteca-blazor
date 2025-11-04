@@ -1,0 +1,226 @@
+@page "/prestamos"
+@using biblioteca.Services
+@using biblioteca.Models
+@inject PrestamoService PrestamoService
+@inject LibroService LibroService
+
+<div class="container-fluid">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2>
+            <i class="oi oi-arrow-right"></i> Gestión de Préstamos
+        </h2>
+        <button class="btn btn-primary" @onclick="MostrarFormulario">
+            <i class="oi oi-plus"></i> Nuevo Préstamo
+        </button>
+    </div>
+
+    @if (mostrarFormulario)
+    {
+        <div class="card shadow-sm mb-4">
+            <div class="card-header bg-primary text-white">
+                <h5 class="mb-0">@(prestamoActual.Id > 0 ? "Editar" : "Nuevo") Préstamo</h5>
+            </div>
+            <div class="card-body">
+                <EditForm Model="@prestamoActual" OnValidSubmit="@GuardarPrestamo">
+                    <DataAnnotationsValidator />
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label class="form-label">Libro *</label>
+                            <InputSelect class="form-select" @bind-Value="prestamoActual.LibroId">
+                                <option value="0">Seleccione un libro</option>
+                                @foreach (var libro in librosDisponibles)
+                                {
+                                    <option value="@libro.Id">@libro.Titulo (@libro.Autor.NombreCompleto)</option>
+                                }
+                            </InputSelect>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Nombre de Usuario *</label>
+                            <InputText class="form-control" @bind-Value="prestamoActual.NombreUsuario" />
+                            <ValidationMessage For="@(() => prestamoActual.NombreUsuario)" />
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label">Fecha de Préstamo *</label>
+                            <InputDate class="form-control" @bind-Value="prestamoActual.FechaPrestamo" />
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label">Fecha de Vencimiento *</label>
+                            <InputDate class="form-control" @bind-Value="prestamoActual.FechaVencimiento" />
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label">Estado</label>
+                            <InputSelect class="form-select" @bind-Value="prestamoActual.Estado">
+                                <option value="Activo">Activo</option>
+                                <option value="Devuelto">Devuelto</option>
+                                <option value="Vencido">Vencido</option>
+                            </InputSelect>
+                        </div>
+                        @if (prestamoActual.Estado == "Devuelto")
+                        {
+                            <div class="col-md-4">
+                                <label class="form-label">Fecha de Devolución</label>
+                                <InputDate class="form-control" @bind-Value="prestamoActual.FechaDevolucion" />
+                            </div>
+                        }
+                    </div>
+                    <div class="mt-3">
+                        <button type="submit" class="btn btn-primary me-2">
+                            <i class="oi oi-check"></i> Guardar
+                        </button>
+                        <button type="button" class="btn btn-secondary" @onclick="Cancelar">
+                            Cancelar
+                        </button>
+                    </div>
+                </EditForm>
+            </div>
+        </div>
+    }
+
+    <div class="card shadow-sm">
+        <div class="card-body">
+            <div class="table-responsive">
+                <table class="table table-hover">
+                    <thead>
+                        <tr>
+                            <th>Libro</th>
+                            <th>Usuario</th>
+                            <th>Fecha Préstamo</th>
+                            <th>Vencimiento</th>
+                            <th>Devolución</th>
+                            <th>Estado</th>
+                            <th>Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var prestamo in prestamos)
+                        {
+                            <tr>
+                                <td>@prestamo.Libro.Titulo</td>
+                                <td>@prestamo.NombreUsuario</td>
+                                <td>@prestamo.FechaPrestamo.ToString("dd/MM/yyyy")</td>
+                                <td>@prestamo.FechaVencimiento.ToString("dd/MM/yyyy")</td>
+                                <td>@(prestamo.FechaDevolucion?.ToString("dd/MM/yyyy") ?? "-")</td>
+                                <td>
+                                    @if (prestamo.Estado == "Activo")
+                                    {
+                                        <span class="badge bg-success">@prestamo.Estado</span>
+                                    }
+                                    else if (prestamo.Estado == "Vencido")
+                                    {
+                                        <span class="badge bg-danger">@prestamo.Estado</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge bg-secondary">@prestamo.Estado</span>
+                                    }
+                                </td>
+                                <td>
+                                    <button class="btn btn-sm btn-outline-primary me-1" @onclick="() => EditarPrestamo(prestamo)">
+                                        <i class="oi oi-pencil"></i>
+                                    </button>
+                                    @if (prestamo.Estado == "Activo")
+                                    {
+                                        <button class="btn btn-sm btn-outline-success me-1" @onclick="() => MarcarDevuelto(prestamo)">
+                                            <i class="oi oi-check"></i> Devolver
+                                        </button>
+                                    }
+                                    <button class="btn btn-sm btn-outline-danger" @onclick="() => EliminarPrestamo(prestamo)">
+                                        <i class="oi oi-trash"></i>
+                                    </button>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    private List<Prestamo> prestamos = new();
+    private List<Libro> librosDisponibles = new();
+    private Prestamo prestamoActual = new();
+    private bool mostrarFormulario = false;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await CargarDatos();
+    }
+
+    private async Task CargarDatos()
+    {
+        prestamos = await PrestamoService.GetAllAsync();
+        var todosLibros = await LibroService.GetAllAsync();
+        librosDisponibles = todosLibros.Where(l => l.Disponible).ToList();
+    }
+
+    private void MostrarFormulario()
+    {
+        prestamoActual = new Prestamo
+        {
+            FechaPrestamo = DateTime.Now,
+            FechaVencimiento = DateTime.Now.AddDays(15),
+            Estado = "Activo"
+        };
+        mostrarFormulario = true;
+    }
+
+    private void EditarPrestamo(Prestamo prestamo)
+    {
+        prestamoActual = new Prestamo
+        {
+            Id = prestamo.Id,
+            LibroId = prestamo.LibroId,
+            NombreUsuario = prestamo.NombreUsuario,
+            UsuarioId = prestamo.UsuarioId,
+            FechaPrestamo = prestamo.FechaPrestamo,
+            FechaVencimiento = prestamo.FechaVencimiento,
+            FechaDevolucion = prestamo.FechaDevolucion,
+            Estado = prestamo.Estado
+        };
+        mostrarFormulario = true;
+    }
+
+    private async Task GuardarPrestamo()
+    {
+        if (prestamoActual.LibroId > 0)
+        {
+            var libro = librosDisponibles.FirstOrDefault(l => l.Id == prestamoActual.LibroId);
+            if (libro != null) prestamoActual.Libro = libro;
+
+            if (prestamoActual.Id > 0)
+            {
+                await PrestamoService.UpdateAsync(prestamoActual);
+            }
+            else
+            {
+                await PrestamoService.CreateAsync(prestamoActual);
+            }
+
+            await CargarDatos();
+            Cancelar();
+        }
+    }
+
+    private async Task MarcarDevuelto(Prestamo prestamo)
+    {
+        prestamo.FechaDevolucion = DateTime.Now;
+        prestamo.Estado = "Devuelto";
+        await PrestamoService.UpdateAsync(prestamo);
+        await CargarDatos();
+    }
+
+    private async Task EliminarPrestamo(Prestamo prestamo)
+    {
+        await PrestamoService.DeleteAsync(prestamo.Id);
+        await CargarDatos();
+    }
+
+    private void Cancelar()
+    {
+        mostrarFormulario = false;
+        prestamoActual = new Prestamo();
+    }
+}
+
